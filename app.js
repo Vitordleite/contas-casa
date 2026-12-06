@@ -1,7 +1,7 @@
 import {initializeApp,getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut,updatePassword,sendPasswordResetEmail,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,getDoc,deleteDoc,onSnapshot,query,where} from './firebase.js';
 import {firebaseConfig} from './config.js';
 import {HIST_ST} from './historico.js';
-const VERSAO='1.4.0';
+const VERSAO='1.5.0';
 const $=s=>document.querySelector(s);
 const eur=new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR'});
 const E=v=>eur.format(v||0);
@@ -51,7 +51,7 @@ const RCATS=[
 const ALL=[...CATS,...RCATS];
 const catO=k=>ALL.find(c=>c.k===k)||CATS[CATS.length-1];
 const PER={1:'mensal',2:'bimestral',3:'trimestral',6:'semestral',12:'anual'};
-const TABS=[['resumo','Resumo','M3 13h8V3H3zm0 8h8v-6H3zm10 0h8V11h-8zm0-18v6h8V3z'],['movimentos','Movimentos','M4 6h16M4 12h16M4 18h10'],['fixos','Fixos','M7 3v4M17 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z'],['orcamento','Orçamento','M12 3a9 9 0 1 0 9 9h-9z M14 2.5V10h7.5A8 8 0 0 0 14 2.5z'],['mais','Mais','M5 12h.01M12 12h.01M19 12h.01']];
+const TABS=[['resumo','Resumo','M3 13h8V3H3zm0 8h8v-6H3zm10 0h8V11h-8zm0-18v6h8V3z'],['movimentos','Movimentos','M4 6h16M4 12h16M4 18h10'],['fixos','Fixos','M7 3v4M17 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z'],['orcamento','Orçamento','M12 3a9 9 0 1 0 9 9h-9z M14 2.5V10h7.5A8 8 0 0 0 14 2.5z'],['carro','Carro','M5 16l1.6-5.2A2 2 0 0 1 8.5 9.4h7a2 2 0 0 1 1.9 1.4L19 16M4 16h16v3.2H4zM7 19.2v1.3M17 19.2v1.3M7.5 16h.01M16.5 16h.01'],['mais','Mais','M5 12h.01M12 12h.01M19 12h.01']];
 
 const st={pend:false,email:'',mov:{},fixos:{},metas:{},cfg:{membros:{},divisao:50},orc:{cats:{}},consumo:{},energia:{},me:null,mes:mesDe(hoje()),tab:'resumo',ro:false,mode:'wait',filtro:'todos',q:''};
 const DESDE=addMes(mesDe(hoje()),-24);
@@ -216,7 +216,7 @@ function totaisMes(){
    ultima=Math.max(ultima,new Date(rs[i].ts).getTime());
   }
  });
- const ult=Object.values(st.consumo).map(r=>r.ts).filter(Boolean).sort().pop();
+ const ult=Object.values(st.consumo).filter(r=>r&&r.div!=='carro').map(r=>r.ts).filter(Boolean).sort().pop();
  return{tot,ultima:ult};
 }
 function sessoesCarro(){
@@ -230,24 +230,48 @@ function sessoesCarro(){
  }
  return out.reverse();
 }
+const durF=m=>m>=60?Math.floor(m/60)+' h '+pad(m%60)+' min':m+' min';
+const dhF=ts=>new Date(ts).toLocaleString('pt-PT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const kwF=v=>new Intl.NumberFormat('pt-PT',{minimumFractionDigits:1,maximumFractionDigits:1}).format(v)+' kW';
 function vEnergia(){
  const preco=+st.energia.preco>0?+st.energia.preco:0;
  const{tot,ultima}=totaisMes();
- const soma=(v,f)=>Object.entries(v).filter(([d])=>f(d)).reduce((a,[,k])=>a+k,0);
- const temCarro=Object.values(tot).some(v=>v.carro>0);
- let h=`<div class="card"><h2>Consumo elétrico</h2>`;
+ const soma=(v)=>Object.entries(v).filter(([d])=>d!=='carro').reduce((a,[,k])=>a+k,0);
+ let h=`<div class="card"><h2>Consumo elétrico dos ACs</h2>`;
  h+=`<label><span>Preço da eletricidade (€/kWh)</span><input id="kwh" inputmode="decimal" value="${preco?String(preco).replace('.',','):''}" placeholder="ex.: 0,18"></label>`;
- h+=`<div class="bars" style="margin-top:6px">`+Object.keys(tot).sort().reverse().map(m=>{
-  const v=tot[m],ac=soma(v,d=>d!=='carro'),car=v.carro||0;
-  return`<div class="br"><div class="t"><span>${nomeMes(m)}</span><span>ACs ${kwhF(ac)}${preco?' · '+E(ac*preco):''}</span></div>`+(temCarro?`<div class="t"><span class="muted">Carro</span><span>${kwhF(car)}${preco?' · '+E(car*preco):''}</span></div>`:'')+`</div>`}).join('')+`</div>`;
- h+=`<p class="sm muted" style="margin-top:10px">ACs: até 22/11 vem do SmartThings; depois, das leituras diárias do PC. Carro: tomada de medição (já incluído na fatura da EDP, não é um gasto à parte).${ultima?' Última leitura: '+new Date(ultima).toLocaleString('pt-PT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'.':''}</p></div>`;
- const ss=sessoesCarro().slice(0,8);
- if(ss.length){
-  h+=`<div class="card"><h2>Últimos carregamentos</h2><div class="bars">`+ss.map(x=>{
-   const d=new Date(x.ini).toLocaleString('pt-PT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-   const dur=x.min>=60?Math.floor(x.min/60)+' h '+pad(x.min%60)+' min':x.min+' min';
-   return`<div class="br"><div class="t"><span>${d} · ${dur}</span><span>${kwhF(x.kwh)}${preco?' · '+E(x.kwh*preco):''}</span></div></div>`}).join('')+`</div></div>`;
+ h+=`<div class="bars" style="margin-top:6px">`+Object.keys(tot).sort().reverse().filter(m=>soma(tot[m])>0).map(m=>{
+  const t=soma(tot[m]);
+  return`<div class="br"><div class="t"><span>${nomeMes(m)}</span><span>${kwhF(t)}${preco?' · '+E(t*preco):''}</span></div></div>`}).join('')+`</div>`;
+ h+=`<p class="sm muted" style="margin-top:10px">Até 22/11 vem do SmartThings; depois, das leituras diárias do PC.${ultima?' Última leitura: '+new Date(ultima).toLocaleString('pt-PT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'.':''}</p></div>`;
+ return h;
+}
+function vCarro(){
+ const preco=+st.energia.preco>0?+st.energia.preco:0;
+ const m=st.mes,{tot}=totaisMes();
+ const rs=Object.values(st.consumo).filter(r=>r&&r.div==='carro'&&r.ts).sort((a,b)=>String(a.ts).localeCompare(String(b.ts)));
+ const ult=rs[rs.length-1];
+ const tm=(tot[m]&&tot[m].carro)||0,tp=(tot[addMes(m,-1)]&&tot[addMes(m,-1)].carro)||0;
+ const ss=sessoesCarro().filter(x=>mesDe(diaLocal(x.ini))===m);
+ const emCarga=ss.reduce((a,x)=>a+x.kwh,0),espera=Math.max(tm-emCarga,0);
+ let h=`<section class="hero"><div class="lab">Carro · ${esc(nomeMes(m))}</div><div class="big num">${kwhF(tm).replace(' kWh','')}<span style="font-size:.4em;font-weight:600"> kWh</span></div><div class="sub">${preco?E(tm*preco)+' ao preço de '+String(preco).replace('.',',')+' €/kWh':'Define o preço do kWh abaixo para ver o custo'}${tp>0?' · mês anterior '+kwhF(tp):''}</div></section>`;
+ if(!rs.length){
+  return h+`<div class="card"><h2>Ainda sem leituras</h2><p class="sm muted">A tomada do carro ainda não enviou dados. Assim que enviar, os kWh e o custo aparecem aqui.</p></div>`;
  }
+ const carregar=ult&&ult.estado==='inicio';
+ h+=`<div class="card"><h2>Estado</h2><div class="bars"><div class="br"><div class="t"><span>${carregar?'A carregar desde':'Última leitura'}</span><span>${dhF(carregar?ult.ts:ult.ts)}</span></div></div>`+
+  (carregar?`<div class="br"><div class="t"><span>Potência nessa altura</span><span>${kwF((+ult.power_w||0)/1000)}</span></div></div>`:'')+`</div></div>`;
+ const n=ss.length,max=n?Math.max(...ss.map(x=>x.kwh)):0;
+ h+=`<div class="card"><h2>Resumo do mês</h2><div class="bars">
+  <div class="br"><div class="t"><span>Carregamentos</span><span>${n}</span></div></div>
+  <div class="br"><div class="t"><span>Energia em carregamentos</span><span>${kwhF(emCarga)}${preco?' · '+E(emCarga*preco):''}</span></div></div>
+  <div class="br"><div class="t"><span>Em espera (carro ligado, sem carregar)</span><span>${kwhF(espera)}${preco?' · '+E(espera*preco):''}</span></div></div>`+
+  (n?`<div class="br"><div class="t"><span>Média por carregamento</span><span>${kwhF(emCarga/n)}${preco?' · '+E(emCarga/n*preco):''}</span></div></div>
+  <div class="br"><div class="t"><span>Maior carregamento</span><span>${kwhF(max)}</span></div></div>`:'')+`</div></div>`;
+ h+=`<div class="card"><h2>Carregamentos</h2>`+(n?`<div class="bars">`+ss.map(x=>{
+  const kw=x.min>0?x.kwh/(x.min/60):0;
+  return`<div class="br"><div class="t"><span>${dhF(x.ini)} · ${durF(x.min)}</span><span>${kwhF(x.kwh)}${preco?' · '+E(x.kwh*preco):''}</span></div><small>Potência média ${kwF(kw)}</small></div>`}).join('')+`</div>`:`<p class="sm muted">Sem carregamentos completos em ${esc(nomeMes(m))}.</p>`)+`</div>`;
+ h+=`<div class="card"><label><span>Preço da eletricidade (€/kWh)</span><input id="kwh" inputmode="decimal" value="${preco?String(preco).replace('.',','):''}" placeholder="ex.: 0,18"></label>
+  <p class="sm muted" style="margin-top:10px">Medido pela tomada do carro. Já está incluído na fatura da EDP, não é um gasto à parte. Um carregamento conta quando passa de 200 W e acaba ao fim de 10 min abaixo de 50 W.</p></div>`;
  return h;
 }
 function vMais(){
@@ -452,7 +476,7 @@ function render(){
  const a=document.activeElement,v=$('#view');
  if(a&&v.contains(a)&&a.tagName==='INPUT'){dirty=true;if(st.tab==='movimentos'&&$('#mov-list'))$('#mov-list').innerHTML=listMov();return}
  if($('#sheet').classList.contains('open'))dirty=true;
- const fn={resumo:vResumo,movimentos:vMov,fixos:vFixos,orcamento:vOrc,mais:vMais}[st.tab]||vResumo;
+ const fn={resumo:vResumo,movimentos:vMov,fixos:vFixos,orcamento:vOrc,carro:vCarro,mais:vMais}[st.tab]||vResumo;
  v.innerHTML=fn()+(st.tab==='resumo'&&st.me?vEnergia():'');if(st.tab==='movimentos')$('#mov-list').innerHTML=listMov();
  roTrend.disconnect();const s=$('#trend');if(s)roTrend.observe(s);
  dirty=false;
