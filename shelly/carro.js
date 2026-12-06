@@ -1,4 +1,4 @@
-// Script para a Shelly Plug PM Gen3 do carro (Scripts -> Create script -> colar -> Start + "Run on startup").
+// Script para a Shelly Plug PM Gen3 do carro (medidor = componente "pm1:0"; esta tomada não tem "switch:0").
 // Envia leituras do contador de energia (Wh acumulado) para o Firestore da app, na coleção 'consumo' (div: 'carro').
 // A app calcula kWh por carregamento e por mês pela diferença do contador.
 // NÃO TESTADO em hardware: validar com o log da consola do script (ver README).
@@ -67,7 +67,7 @@ function registar(estado, st, u) {
 Timer.set(60000, true, function () {
   let u = Shelly.getComponentStatus("sys").unixtime;
   if (!u || u < 1700000000) return; // sem hora (NTP) ainda
-  let st = Shelly.getComponentStatus("switch:0");
+  let st = Shelly.getComponentStatus("pm1:0");
   if (!st || !st.aenergy) return;
   let w = st.apower;
   if (!carregando && w > CFG.limInicio) { carregando = true; baixos = 0; registar("inicio", st, u); }
