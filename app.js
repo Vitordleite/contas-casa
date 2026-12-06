@@ -1,7 +1,7 @@
 import {initializeApp,getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut,updatePassword,sendPasswordResetEmail,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,getDoc,deleteDoc,onSnapshot,query,where} from './firebase.js';
 import {firebaseConfig} from './config.js';
-import {HIST_ST} from './historico.js';
-const VERSAO='1.5.0';
+import {HIST_ST,HIST_CARRO} from './historico.js';
+const VERSAO='1.5.1';
 const $=s=>document.querySelector(s);
 const eur=new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR'});
 const E=v=>eur.format(v||0);
@@ -204,12 +204,14 @@ function totaisMes(){
  const base=new Date(HIST_ST.atualizado).getTime(),tot={};
  const add=(m,d,k)=>{(tot[m]=tot[m]||{})[d]=((tot[m]||{})[d]||0)+k};
  Object.entries(HIST_ST.meses).forEach(([d,o])=>Object.entries(o).forEach(([m,k])=>add(m,d,k)));
+ Object.entries(HIST_CARRO.meses).forEach(([m,k])=>add(m,'carro',k));
  const por={};
  Object.values(st.consumo).forEach(r=>{if(r&&r.div&&r.ts&&isFinite(r.energia_wh))(por[r.div]=por[r.div]||[]).push(r)});
  let ultima=0;
  Object.entries(por).forEach(([div,rs])=>{
   rs.sort((a,b)=>String(a.ts).localeCompare(String(b.ts)));
-  let idx=-1;rs.forEach((r,i)=>{if(new Date(r.ts).getTime()<=base)idx=i});
+  const bd=div==='carro'?new Date(HIST_CARRO.atualizado).getTime():base;
+  let idx=-1;rs.forEach((r,i)=>{if(new Date(r.ts).getTime()<=bd)idx=i});
   for(let i=Math.max(idx,0)+1;i<rs.length;i++){
    const d=rs[i].energia_wh-rs[i-1].energia_wh;if(!(d>=0))continue; // contador reiniciado: ignora
    add(diaLocal(rs[i].ts).slice(0,7),div,d/1000);
@@ -252,7 +254,8 @@ function vCarro(){
  const ult=rs[rs.length-1];
  const tm=(tot[m]&&tot[m].carro)||0,tp=(tot[addMes(m,-1)]&&tot[addMes(m,-1)].carro)||0;
  const ss=sessoesCarro().filter(x=>mesDe(diaLocal(x.ini))===m);
- const emCarga=ss.reduce((a,x)=>a+x.kwh,0),espera=Math.max(tm-emCarga,0);
+ const hist=HIST_CARRO.meses[m]||0;
+ const emCarga=ss.reduce((a,x)=>a+x.kwh,0),espera=Math.max(tm-hist-emCarga,0);
  let h=`<section class="hero"><div class="lab">Carro · ${esc(nomeMes(m))}</div><div class="big num">${kwhF(tm).replace(' kWh','')}<span style="font-size:.4em;font-weight:600"> kWh</span></div><div class="sub">${preco?E(tm*preco)+' ao preço de '+String(preco).replace('.',',')+' €/kWh':'Define o preço do kWh abaixo para ver o custo'}${tp>0?' · mês anterior '+kwhF(tp):''}</div></section>`;
  if(!rs.length){
   return h+`<div class="card"><h2>Ainda sem leituras</h2><p class="sm muted">A tomada do carro ainda não enviou dados. Assim que enviar, os kWh e o custo aparecem aqui.</p></div>`;
@@ -263,6 +266,7 @@ function vCarro(){
  const n=ss.length,max=n?Math.max(...ss.map(x=>x.kwh)):0;
  h+=`<div class="card"><h2>Resumo do mês</h2><div class="bars">
   <div class="br"><div class="t"><span>Carregamentos</span><span>${n}</span></div></div>
+  ${hist?`<div class="br"><div class="t"><span>Até ${fmtCurto(diaLocal(HIST_CARRO.atualizado))} (histórico da tomada)</span><span>${kwhF(hist)}${preco?' · '+E(hist*preco):''}</span></div></div>`:''}
   <div class="br"><div class="t"><span>Energia em carregamentos</span><span>${kwhF(emCarga)}${preco?' · '+E(emCarga*preco):''}</span></div></div>
   <div class="br"><div class="t"><span>Em espera (carro ligado, sem carregar)</span><span>${kwhF(espera)}${preco?' · '+E(espera*preco):''}</span></div></div>`+
   (n?`<div class="br"><div class="t"><span>Média por carregamento</span><span>${kwhF(emCarga/n)}${preco?' · '+E(emCarga/n*preco):''}</span></div></div>

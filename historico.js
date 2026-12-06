@@ -8,3 +8,11 @@ export const HIST_ST = {
     quarto: { '2026-08': 2.7, '2026-09': 2.8, '2026-10': 3.2, '2026-11': 8.3 },
   },
 };
+
+// Carro (tomada Shelly Plug PM Gen3): energia medida antes de a app começar a receber leituras, em kWh.
+// Vem do contador da tomada (21 436 Wh às 11:44 UTC de 06/12; coincide com os 21,4 kWh de dezembro no Shelly Cloud).
+// A app soma a isto o que a tomada enviar a partir de 'atualizado'.
+export const HIST_CARRO = {
+  atualizado: '2026-12-06T11:44:24Z',
+  meses: { '2026-12': 21.436 },
+};
