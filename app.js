@@ -1,7 +1,7 @@
 import {initializeApp,getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut,updatePassword,sendPasswordResetEmail,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,getDoc,deleteDoc,onSnapshot,query,where} from './firebase.js';
 import {firebaseConfig} from './config.js';
 import {HIST_ST,HIST_CARRO} from './historico.js';
-const VERSAO='1.5.1';
+const VERSAO='1.6.0';
 const $=s=>document.querySelector(s);
 const eur=new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR'});
 const E=v=>eur.format(v||0);
@@ -218,7 +218,7 @@ function totaisMes(){
    ultima=Math.max(ultima,new Date(rs[i].ts).getTime());
   }
  });
- const ult=Object.values(st.consumo).filter(r=>r&&r.div!=='carro').map(r=>r.ts).filter(Boolean).sort().pop();
+ const ult=Object.values(st.consumo).filter(r=>r&&(r.div==='sala'||r.div==='quarto')).map(r=>r.ts).filter(Boolean).sort().pop();
  return{tot,ultima:ult};
 }
 function sessoesCarro(){
@@ -271,6 +271,21 @@ function vCarro(){
   <div class="br"><div class="t"><span>Em espera (carro ligado, sem carregar)</span><span>${kwhF(espera)}${preco?' · '+E(espera*preco):''}</span></div></div>`+
   (n?`<div class="br"><div class="t"><span>Média por carregamento</span><span>${kwhF(emCarga/n)}${preco?' · '+E(emCarga/n*preco):''}</span></div></div>
   <div class="br"><div class="t"><span>Maior carregamento</span><span>${kwhF(max)}</span></div></div>`:'')+`</div></div>`;
+ const vs=Object.values(st.consumo).filter(r=>r&&r.div==='hyundai'&&r.ts&&isFinite(r.odometro_km)).sort((a,b)=>String(a.ts).localeCompare(String(b.ts)));
+ if(vs.length){
+  const vu=vs[vs.length-1];
+  const antes=vs.filter(r=>mesDe(diaLocal(r.ts))<m),dentro=vs.filter(r=>mesDe(diaLocal(r.ts))===m);
+  const base=antes.length?+antes[antes.length-1].odometro_km:(HIST_CARRO.odo&&HIST_CARRO.odo[m]!=null?+HIST_CARRO.odo[m]:(dentro.length?+dentro[0].odometro_km:null));
+  const km=dentro.length&&base!=null?Math.max(+dentro[dentro.length-1].odometro_km-base,0):0;
+  const por100=km>=20&&tm>0?tm/km*100:0;
+  h+=`<div class="card"><h2>Quilómetros e consumo</h2><div class="bars">
+  <div class="br"><div class="t"><span>Odómetro (${fmtCurto(diaLocal(vu.ts))})</span><span>${Math.round(+vu.odometro_km).toLocaleString('pt-PT')} km</span></div></div>
+  ${isFinite(vu.bateria_pct)?`<div class="br"><div class="t"><span>Bateria elétrica</span><span>${Math.round(+vu.bateria_pct)} %</span></div></div>`:''}
+  <div class="br"><div class="t"><span>Km no mês</span><span>${km>0?Math.round(km).toLocaleString('pt-PT')+' km':'—'}</span></div></div>
+  ${por100?`<div class="br"><div class="t"><span>Consumo na ficha</span><span>${por100.toFixed(1).replace('.',',')} kWh/100 km</span></div></div>
+  ${preco?`<div class="br"><div class="t"><span>Custo em eletricidade</span><span>${E(por100*preco)}/100 km</span></div></div>`:''}`:''}
+  </div><p class="sm muted" style="margin-top:10px">Km lidos da Bluelink (Hyundai). É um híbrido plug-in: parte dos km pode ter sido a gasolina, por isso o consumo é por km total e não só elétrico.</p></div>`;
+ }
  h+=`<div class="card"><h2>Carregamentos</h2>`+(n?`<div class="bars">`+ss.map(x=>{
   const kw=x.min>0?x.kwh/(x.min/60):0;
   return`<div class="br"><div class="t"><span>${dhF(x.ini)} · ${durF(x.min)}</span><span>${kwhF(x.kwh)}${preco?' · '+E(x.kwh*preco):''}</span></div><small>Potência média ${kwF(kw)}</small></div>`}).join('')+`</div>`:`<p class="sm muted">Sem carregamentos completos em ${esc(nomeMes(m))}.</p>`)+`</div>`;

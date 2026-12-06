@@ -15,4 +15,6 @@ export const HIST_ST = {
 export const HIST_CARRO = {
   atualizado: '2026-12-06T11:44:24Z',
   meses: { '2026-12': 21.436 },
+  // Odómetro estimado no início do mês (odómetro de 06/12 menos os 153 km de 01 a 05/12 da Bluelink).
+  odo: { '2026-12': 91667.9 },
 };

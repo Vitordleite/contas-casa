@@ -33,6 +33,12 @@ service cloud.firestore {
         && request.resource.data.estado in ['inicio', 'fim', 'diario']
         && request.resource.data.ts is string
         && request.resource.data.energia_wh is number;
+      allow create: if tecnicoCarro()
+        && request.resource.data.keys().hasOnly(['div', 'ts', 'odometro_km', 'bateria_pct'])
+        && request.resource.data.div == 'hyundai'
+        && request.resource.data.ts is string
+        && request.resource.data.odometro_km is number
+        && request.resource.data.bateria_pct is number;
       allow update, delete: if false;
     }
     match /{col}/{id} {
