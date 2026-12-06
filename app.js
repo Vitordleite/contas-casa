@@ -1,7 +1,7 @@
 import {initializeApp,getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut,updatePassword,sendPasswordResetEmail,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,getDoc,deleteDoc,onSnapshot,query,where} from './firebase.js';
 import {firebaseConfig} from './config.js';
 import {HIST_ST} from './historico.js';
-const VERSAO='1.3.1';
+const VERSAO='1.4.0';
 const $=s=>document.querySelector(s);
 const eur=new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR'});
 const E=v=>eur.format(v||0);
@@ -219,15 +219,35 @@ function totaisMes(){
  const ult=Object.values(st.consumo).map(r=>r.ts).filter(Boolean).sort().pop();
  return{tot,ultima:ult};
 }
+function sessoesCarro(){
+ // Pares início→fim de leituras do contador do carro (div 'carro'); a energia é a diferença do contador.
+ const rs=Object.values(st.consumo).filter(r=>r&&r.div==='carro'&&r.ts&&isFinite(r.energia_wh)).sort((a,b)=>String(a.ts).localeCompare(String(b.ts)));
+ const out=[];
+ for(let i=1;i<rs.length;i++){
+  if(rs[i-1].estado!=='inicio'||rs[i].estado!=='fim')continue;
+  const kwh=(rs[i].energia_wh-rs[i-1].energia_wh)/1000;if(!(kwh>=0))continue; // contador reiniciado: ignora
+  out.push({ini:rs[i-1].ts,fim:rs[i].ts,kwh,min:Math.round((new Date(rs[i].ts)-new Date(rs[i-1].ts))/60000)});
+ }
+ return out.reverse();
+}
 function vEnergia(){
  const preco=+st.energia.preco>0?+st.energia.preco:0;
  const{tot,ultima}=totaisMes();
- let h=`<div class="card"><h2>Consumo elétrico dos ACs</h2>`;
+ const soma=(v,f)=>Object.entries(v).filter(([d])=>f(d)).reduce((a,[,k])=>a+k,0);
+ const temCarro=Object.values(tot).some(v=>v.carro>0);
+ let h=`<div class="card"><h2>Consumo elétrico</h2>`;
  h+=`<label><span>Preço da eletricidade (€/kWh)</span><input id="kwh" inputmode="decimal" value="${preco?String(preco).replace('.',','):''}" placeholder="ex.: 0,18"></label>`;
  h+=`<div class="bars" style="margin-top:6px">`+Object.keys(tot).sort().reverse().map(m=>{
-  const v=tot[m],t=Object.values(v).reduce((a,b)=>a+b,0);
-  return`<div class="br"><div class="t"><span>${nomeMes(m)}</span><span>${kwhF(t)}${preco?' · '+E(t*preco):''}</span></div></div>`}).join('')+`</div>`;
- h+=`<p class="sm muted" style="margin-top:10px">Até 22/11 vem do SmartThings; depois, das leituras diárias do PC.${ultima?' Última leitura: '+new Date(ultima).toLocaleString('pt-PT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'.':''}</p></div>`;
+  const v=tot[m],ac=soma(v,d=>d!=='carro'),car=v.carro||0;
+  return`<div class="br"><div class="t"><span>${nomeMes(m)}</span><span>ACs ${kwhF(ac)}${preco?' · '+E(ac*preco):''}</span></div>`+(temCarro?`<div class="t"><span class="muted">Carro</span><span>${kwhF(car)}${preco?' · '+E(car*preco):''}</span></div>`:'')+`</div>`}).join('')+`</div>`;
+ h+=`<p class="sm muted" style="margin-top:10px">ACs: até 22/11 vem do SmartThings; depois, das leituras diárias do PC. Carro: tomada de medição (já incluído na fatura da EDP, não é um gasto à parte).${ultima?' Última leitura: '+new Date(ultima).toLocaleString('pt-PT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'.':''}</p></div>`;
+ const ss=sessoesCarro().slice(0,8);
+ if(ss.length){
+  h+=`<div class="card"><h2>Últimos carregamentos</h2><div class="bars">`+ss.map(x=>{
+   const d=new Date(x.ini).toLocaleString('pt-PT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+   const dur=x.min>=60?Math.floor(x.min/60)+' h '+pad(x.min%60)+' min':x.min+' min';
+   return`<div class="br"><div class="t"><span>${d} · ${dur}</span><span>${kwhF(x.kwh)}${preco?' · '+E(x.kwh*preco):''}</span></div></div>`}).join('')+`</div></div>`;
+ }
  return h;
 }
 function vMais(){

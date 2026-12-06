@@ -24,3 +24,9 @@ App (PWA) de gestão financeira da casa, partilhada entre o Vitor e a Ana Carina
 
 ## Acrescentar/alterar quem tem acesso
 Editar a lista de e-mails em Firebase → Firestore → Regras (e manter `firestore.rules` igual) e criar a conta em Authentication.
+
+## Consumo do carro (Shelly Plug PM Gen3)
+- `shelly/carro.js` corre **dentro da tomada** e envia leituras do contador (Wh) para a coleção `consumo` com `div: 'carro'`: uma no início e outra no fim de cada carregamento, mais uma por dia.
+- A app calcula kWh por carregamento e por mês pela diferença do contador (a primeira leitura só serve de base).
+- Precisa de uma conta técnica `carro@contas-casa.pt` em Firebase → Authentication, e das regras novas de `firestore.rules` publicadas em Firebase → Firestore → Regras.
+- Proteger a interface web da Shelly com palavra-passe (Settings → Authentication): a Shelly fica no Wi-Fi da pizzaria e o script contém a palavra-passe da conta técnica.

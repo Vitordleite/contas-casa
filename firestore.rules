@@ -14,11 +14,23 @@ service cloud.firestore {
         && request.auth.token.email != null
         && request.auth.token.email.lower() == 'pc-acs@contas-casa.pt';
     }
+    // Conta técnica da tomada do carro (Shelly): só cria leituras do contador 'carro'.
+    function tecnicoCarro() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email.lower() == 'carro@contas-casa.pt';
+    }
     match /consumo/{id} {
       allow read: if membro();
       allow create: if tecnico()
         && request.resource.data.keys().hasOnly(['div', 'ts', 'energia_wh', 'power_w', 'estado'])
         && request.resource.data.div in ['sala', 'quarto']
+        && request.resource.data.ts is string
+        && request.resource.data.energia_wh is number;
+      allow create: if tecnicoCarro()
+        && request.resource.data.keys().hasOnly(['div', 'ts', 'energia_wh', 'power_w', 'estado'])
+        && request.resource.data.div == 'carro'
+        && request.resource.data.estado in ['inicio', 'fim', 'diario']
         && request.resource.data.ts is string
         && request.resource.data.energia_wh is number;
       allow update, delete: if false;
